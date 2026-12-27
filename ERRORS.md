@@ -4,6 +4,7 @@ The following show some errors you may see and what they mean:
 
 <!--ts-->
    * [Error: access_id, access_key or account_name not set via cli or config file](#error-access_id-access_key-or-account_name-not-set-via-cli-or-config-file)
+   * [Error: config file not found](#error-config-file-not-found)
    * [Warning: config file permissions are too open](#warning-config-file-permissions-are-too-open)
    * [Error: no valid fields selected](#error-no-valid-fields-selected)
    * [Warning: results truncated by size limit](#warning-results-truncated-by-size-limit)
@@ -16,6 +17,13 @@ The following show some errors you may see and what they mean:
 
 Missing the values needed to access the API from the cli or config file.
 See `config.example.ini`
+
+## Error: config file not found
+
+`--config FILE` named a file that does not exist. Check the path.
+A missing default config (`~/.config/logicmonitor/credentials/config.ini`)
+does not produce this error: pass credentials with `-i`/`-k`/`-a`, or
+create the file. See `config.example.ini`.
 
 ## Warning: config file permissions are too open
 

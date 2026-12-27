@@ -607,6 +607,15 @@ testbasicoffline: testhelp ## Test basic flags, no request sent    (offline)
 	@echo testing: $(testbin) -V ; $(testbin) -V >/dev/null
 	@echo testing: $(testbin) --help includes --profile ; $(testbin) --help | grep -q -- '--profile'
 	@echo testing: --profile foo.ini strips .ini extension ; $(testbin) --profile __elm_test__.ini DeviceList 2>&1 | grep -qE 'Config file:.*__elm_test__\.ini$$'
+	@echo testing: missing --config names the file, not missing credentials ; $(testbin) --config /no/such/elm-config.ini DeviceList -s1 2>&1 | grep -q 'config file not found: /no/such/elm-config.ini' && ! $(testbin) --config /no/such/elm-config.ini DeviceList -s1 2>&1 | grep -q 'access_id, access_key or account_name'
+	@echo testing: missing --config exits 1 ; $(testbin) --config /no/such/elm-config.ini DeviceList -s1 >/dev/null 2>&1 ; test $$? -eq 1
+	@echo testing: missing --config=PATH names the file ; $(testbin) --config=/no/such/elm-config.ini DeviceList -s1 2>&1 | grep -q 'config file not found: /no/such/elm-config.ini'
+	@echo testing: missing --config still errors when CLI credentials are given ; $(testbin) --config /no/such/elm-config.ini -i x -k y -a example DeviceList -s1 2>&1 | grep -q 'config file not found: /no/such/elm-config.ini'
+	@echo testing: --config quoted tilde missing path is expanded in the error ; $(testbin) --config '~/no-such-elm-config.ini' DeviceList -s1 2>&1 | grep -q "config file not found: $$HOME/no-such-elm-config.ini"
+	@echo testing: existing --config is read ; $(testbin) --config $$HOME/.config/logicmonitor/credentials/config.ini MetricsUsage --info | grep -q '^GET '
+	@echo testing: quoted --config tilde existing path is expanded and read ; $(testbin) --config '~/.config/logicmonitor/credentials/config.ini' MetricsUsage --info | grep -q '^GET '
+	@echo testing: missing default config still reports credentials, not config file not found ; h=$$(mktemp -d) && HOME=$$h $(testbin) DeviceList -s1 2>&1 | grep -q 'access_id, access_key or account_name not set' && ! HOME=$$h $(testbin) DeviceList -s1 2>&1 | grep -q 'config file not found' ; rc=$$? ; rm -rf $$h ; exit $$rc
+	@echo testing: CLI credentials work with no config file ; h=$$(mktemp -d) && HOME=$$h HTTPS_PROXY=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9 NO_PROXY= no_proxy= $(testbin) -i x -k y -a example MetricsUsage 2>&1 | grep -q 'Request failed' && ! HOME=$$h $(testbin) -i x -k y -a example MetricsUsage --info 2>&1 | grep -q 'config file not found' ; rc=$$? ; rm -rf $$h ; exit $$rc
 	@echo testing: $(testbin) --list ; $(testbin) --list >/dev/null
 	@echo testing: $(testbin) -l ; $(testbin) -l >/dev/null
 	@echo testing: --list marks default profile active ; $(testbin) --list | grep -q '^\* config'

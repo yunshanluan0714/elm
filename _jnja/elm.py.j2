@@ -209,6 +209,23 @@ if _profile_names and _profile_names[0]:
     config_file = _profile_to_path(_profile_names[0])
     _resolved_config_file = config_file
 
+def _explicit_config_path(argv=None):
+    """The PATH from --config PATH or --config=PATH, or None if --config was not given.
+
+    click_config_file fills in the default (or --profile) path when --config is
+    omitted, so the option value alone cannot tell an explicit path from that
+    fallback. A missing default must stay optional: CLI credentials still work.
+    """
+    argv = sys.argv[1:] if argv is None else argv
+    for i, arg in enumerate(argv):
+        if arg == '--':
+            break
+        if arg == '--config' and i + 1 < len(argv):
+            return argv[i + 1]
+        if arg.startswith('--config='):
+            return arg.split('=', 1)[1]
+    return None
+
 def _config_error(path, error):
     """A parse error naming the file and the line numbers -- never the lines themselves.
 
@@ -233,6 +250,7 @@ def _config_provider(file_path, cmd_name):
     does not say which file, which is unhelpful when several profiles exist.
     """
     from configobj import ConfigObj
+    file_path = os.path.expanduser(file_path)
     try:
         return ConfigObj(file_path, unrepr=True)
     except Exception as e:
@@ -242,7 +260,17 @@ def _config_provider(file_path, cmd_name):
 def _capture_config_path(ctx, param, value):
     global _resolved_config_file
     if value:
-        _resolved_config_file = value
+        _resolved_config_file = os.path.expanduser(value)
+    # An explicit --config names a file the user expects to be read. click_config_file
+    # (and ConfigObj) treat a missing path as an empty config, which then surfaces as
+    # "credentials not set". Fail here instead, including for --help/--info/--list.
+    # Skip during shell completion (resilient_parsing) so a half-typed path can finish.
+    explicit = _explicit_config_path()
+    if explicit is not None and not ctx.resilient_parsing:
+        path = os.path.expanduser(explicit)
+        if not os.path.isfile(path):
+            click.secho('Error: config file not found: ' + click.format_filename(path), fg='red', err=True)
+            sys.exit(1)
     return value
 
 # ALLOWED COMMANDS
